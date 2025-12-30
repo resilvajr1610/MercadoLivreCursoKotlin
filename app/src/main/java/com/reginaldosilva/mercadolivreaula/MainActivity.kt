@@ -7,8 +7,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.reginaldosilva.mercadolivreaula.api.Product
+import com.reginaldosilva.mercadolivreaula.api.ServicoProduto
 import com.reginaldosilva.mercadolivreaula.databinding.ActivityMainBinding
+import kotlinx.coroutines.launch
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 class MainActivity : AppCompatActivity() {
 
@@ -16,29 +22,46 @@ class MainActivity : AppCompatActivity() {
         ActivityMainBinding.inflate(layoutInflater)
     }
 
+    private val retrofit by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://dummyjson.com/")
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+    }
+
+    private lateinit var produtoAdapter: ProdutoAdapter
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
-
         inicilizarRecyclerView()
     }
 
     private fun inicilizarRecyclerView() {
 
-        var listaProdutos = listOf(
-            Produto(
-                nome = "Notebook", preco = 1900.0, imagem = R.drawable.p1
-            ),
-            Produto(
-                nome = "Iphone", preco = 2900.0, imagem = R.drawable.p2
-            ),
-            Produto(
-                nome = "PlayStation", preco = 4900.0, imagem = R.drawable.p3
-            ),
-        )
 
-        var produtoAdapter = ProdutoAdapter()
-        produtoAdapter.configurarLista(listaProdutos)
+        produtoAdapter = ProdutoAdapter{ produto ->
+            val intent = Intent(this, DetalhesActivity::class.java)
+            intent.putExtra("titulo", produto.title)
+            intent.putExtra("preco", produto.price.toString())
+            intent.putExtra("thumb", produto.thumbnail)
+            intent.putExtra("descricao", produto.description)
+            startActivity(intent)
+        }
+
+        val servicoProduto = retrofit.create(ServicoProduto::class.java)
+        lifecycleScope.launch {
+            try {
+
+                val resposta = servicoProduto.listarProdutos()
+                val listaProdutos = resposta.body()?.products
+                if(listaProdutos != null){
+                    produtoAdapter.configurarLista(listaProdutos)
+                }
+            }catch (e: Exception){
+            }
+        }
+
         binding.rvProdutos.adapter = produtoAdapter
         binding.rvProdutos.layoutManager = LinearLayoutManager(this)
     }
